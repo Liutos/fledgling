@@ -1,8 +1,14 @@
 # -*- coding: utf8 -*-
-"""存放在不止一处用到的枚举值的定义。"""
+"""存放多处用到的常量和枚举。"""
 from enum import Enum
 
 from fledgling.app.entity import task
+
+
+USER_AGENT = (
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+)
 
 
 class RepeatTypeEnum(Enum):

@@ -58,6 +58,7 @@ def event_loop(ctx: click.Context, is_daemon: bool):
     wechat_alerter = ServerChanAlerter(
         channels=config.get('sc').get('channels').split(','),
         send_key=config.get('sc').get('send_key'),
+        include_location=(config.get('sc', 'include_location') or '').strip().lower() == 'true',
     )
     alerter = FacadeAlerter(Alerter(), wechat_alerter)
 

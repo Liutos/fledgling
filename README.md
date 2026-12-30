@@ -136,6 +136,14 @@ fledgling create-task --brief '喝水'
 fledgling create-plan --task-id 3 --trigger-time '2021-08-15 18:20:00' --repeat-type 'hourly'
 ```
 
+### 在提醒中显示计划地点
+
+运行 `fledgling event-loop` 时，桌面提醒会在预定时间后显示计划的地点，例如
+“预定于2025-03-19 09:00:00触发 · 地点：阅览室”。如果计划没有地点，或暂时查不到地点名称，提醒仍会照常弹出。
+
+默认情况下，地点名称只显示在桌面提醒中。如果希望在微信提醒中也看到地点，请在
+配置文件已有的 `[sc]` 小节中设置 `include_location = true`。开启后，地点名称会随提醒正文一起发送给 Server 酱。
+
 # FAQ
 
 ## 如何从源码安装？

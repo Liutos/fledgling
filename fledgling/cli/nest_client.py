@@ -13,6 +13,7 @@ from requests import (
     request,
 )
 
+from fledgling.cli.setting import USER_AGENT
 from fledgling.gateway.nest_gateway import (
     INestGateway,
     NetworkError,
@@ -64,6 +65,9 @@ class NestClient(INestGateway):
 
         started_date_time = datetime.now()
         url = '{}{}'.format(self.url_prefix, pathname)
+        # 地点名称可能出现在查询参数或响应中。查询提醒地点时只记录请求元数据。
+        log_details = not (pathname == '/location' or pathname.startswith('/location/'))
+        kwargs['headers'] = {**(kwargs.get('headers') or {}), 'User-Agent': USER_AGENT}
         # 必须在此定义，否则 finally 中将有可能是未定义的变量。
         req: Optional[PreparedRequest] = None
         response: Optional[Response] = None
@@ -77,16 +81,17 @@ class NestClient(INestGateway):
 
             return response
         except ConnectionError as e:
-            logging.warning('请求{}失败：{}'.format(url, str(e)))
+            if log_details:
+                logging.warning('请求{}失败：{}'.format(url, str(e)))
             raise NetworkError()
         finally:
             req_cookies = []
-            if self.cookies is not None:
+            if log_details and self.cookies is not None:
                 req_cookies = self._extract_name_values(self.cookies)
 
             post_data = {}
             req_headers = []
-            if req is not None:
+            if log_details and req is not None:
                 req_headers = self._extract_name_values(req.headers)
 
                 post_data = {
@@ -96,10 +101,10 @@ class NestClient(INestGateway):
                 if isinstance(post_data['text'], bytes):
                     post_data['text'] = post_data['text'].decode('utf-8')
 
-            query_string = self._extract_name_values(kwargs.get('params', {}))
+            query_string = self._extract_name_values(kwargs.get('params', {})) if log_details else []
 
             content = {}
-            if response is not None:
+            if log_details and response is not None:
                 headers = response.headers
                 content = {
                     'mimeType': headers.get('Content-Type', ''),

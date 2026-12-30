@@ -7,7 +7,9 @@ import subprocess
 import time
 from typing import Optional
 
-from fledgling.app.entity.location import ILocationRepository, InvalidLocationError
+from fledgling.app.entity.location import (
+    ILocationRepository, InvalidLocationError, Location, LocationRepositoryError,
+)
 from fledgling.app.entity.plan import (
     IPlanRepository,
     Plan,
@@ -17,6 +19,7 @@ from fledgling.app.entity.task import (
     ITaskRepository,
     TaskRepositoryError,
 )
+from fledgling.gateway.nest_gateway import NetworkError
 
 
 _IDLE_SECONDS = 10
@@ -96,13 +99,14 @@ class EventLoopUseCase:
 
     def run(self):
         params = self.params
-        location_id = None
+        location = None
         location_name = params.get_location_name()
         if location_name:
             locations = self.location_repository.find(name=location_name)
             if len(locations) == 0:
                 raise InvalidLocationError(name=location_name)
-            location_id = locations[0].id
+            location = locations[0]
+        location_id = location.id if location else None
 
         while True:
             try:
@@ -123,6 +127,7 @@ class EventLoopUseCase:
                     else:
                         task_id = plan.task_id
                         task = self.task_repository.get_by_id(task_id)
+                        plan.location = self._resolve_location(plan, location)
                         child_process = self.alerter.alert(
                             plan=plan,
                             task=task,
@@ -139,6 +144,23 @@ class EventLoopUseCase:
                 logging.warning('获取任务失败')
             self._sort_out_children()
             time.sleep(_IDLE_SECONDS)
+
+    def _resolve_location(self, plan: Plan, configured: Optional[Location]) -> Optional[Location]:
+        """指定设备地点时也会收到默认地点的计划，以计划的地点为准。"""
+        location_id = plan.location_id
+        if type(location_id) is not int or location_id <= 0:
+            return None
+        for location in (plan.location, configured):
+            if location is not None and location.id == location_id:
+                return location
+        try:
+            location = self.location_repository.get(id_=location_id)
+        except (LocationRepositoryError, NetworkError):
+            # 计划已经出队，地点查询失败也要继续提醒。
+            return None
+        if location is not None and location.id == location_id:
+            return location
+        return None
 
     def _check_do_not_disturb(self) -> typing.Tuple[bool, str]:
         """检查当前是否在勿扰的时间段内。"""
