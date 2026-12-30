@@ -40,18 +40,22 @@ class NestLocationRepository(ILocationRepository):
 
     def get(self, *, id_) -> Union[None, Location]:
         pathname = '/location/{}'.format(id_)
-        response = self.nest_client.request(
-            method='GET',
-            pathname=pathname,
-        )
-        response = response.json()
-        if response['status'] == 'failure':
-            raise LocationRepositoryError(response['error']['message'])
+        try:
+            response = self.nest_client.request(
+                method='GET',
+                pathname=pathname,
+                timeout=5,
+                allow_redirects=False,
+            ).json()
+            if response['status'] != 'success':
+                raise LocationRepositoryError(response['error']['message'])
 
-        result = response['result']
-        if result is None:
-            return None
-        return self._dto_to_entity(result)
+            result = response['result']
+            if result is None:
+                return None
+            return self._dto_to_entity(result)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise LocationRepositoryError('无法读取地点') from error
 
     def remove(self, *, id_: int):
         pathname = '/location/{}'.format(id_)
